@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="HydroTrack">
+  <meta name="theme-color" content="#0a1628">
+  <meta name="description" content="Suivi d'hydratation personnalisé avec rappels et objectif calculé">
+
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" sizes="152x152" href="icons/icon-152.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
+  <link rel="apple-touch-startup-image" href="icons/splash.png">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+
+  <title>HydroTrack</title>
+  <style>
+    :root {
+      --bg: #0a1628;
+      --bg2: rgba(255,255,255,0.05);
+      --bg3: rgba(255,255,255,0.08);
+      --text: #ffffff;
+      --text2: rgba(255,255,255,0.5);
+      --text3: rgba(255,255,255,0.3);
+      --accent: #4de8b4;
+      --accent2: #3a7fd5;
+      --border: rgba(255,255,255,0.08);
+      --radius: 16px;
+      --safe-top: env(safe-area-inset-top);
+      --safe-bottom: env(safe-area-inset-bottom);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; overflow: hidden; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      max-width: 430px;
+      margin: 0 auto;
+      position: relative;
+    }
+
+    .app {
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding-top: calc(var(--safe-top) + 8px);
+      padding-bottom: calc(var(--safe-bottom) + 0px);
+    }
+
+    /* SCREENS */
+    .screen { display: none; flex-direction: column; flex: 1; overflow: hidden; padding: 0 20px; }
+    .screen.active { display: flex; }
+    .scroll-area { flex: 1; overflow-y: auto; padding-bottom: 16px; }
+    .scroll-area::-webkit-scrollbar { display: none; }
+
+    .page-title { font-size: 28px; font-weight: 600; color: var(--text); margin: 16px 0 2px; }
+    .page-sub { font-size: 14px; color: var(--text2); margin-bottom: 20px; }
+
+    /* CERCLE PROGRESSION */
+    .water-circle { display: flex; justify-content: center; margin: 4px 0 16px; }
+    .circle-wrap { position: relative; width: 200px; height: 200px; }
+    .circle-svg { width: 200px; height: 200px; transform: rotate(-90deg); }
+    .circle-bg { fill: none; stroke: rgba(255,255,255,0.07); stroke-width: 14; }
+    .circle-fill { fill: none; stroke: url(#waterGrad); stroke-width: 14; stroke-linecap: round; transition: stroke-dashoffset 0.7s cubic-bezier(.4,0,.2,1); }
+    .circle-inner { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+    .circle-ml { font-size: 38px; font-weight: 600; color: var(--text); line-height: 1; }
+    .circle-unit { font-size: 13px; color: var(--text2); }
+    .circle-pct { font-size: 14px; font-weight: 600; color: var(--accent); }
+
+    /* BOUTONS VERRE */
+    .glass-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+    .glass-btn {
+      background: var(--bg2);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 4px;
+      display: flex; flex-direction: column; align-items: center; gap: 5px;
+      cursor: pointer;
+      transition: all 0.12s;
+      user-select: none;
+    }
+    .glass-btn:active { transform: scale(0.92); background: rgba(77,232,180,0.15); border-color: rgba(77,232,180,0.4); }
+    .glass-btn .g-icon { font-size: 24px; }
+    .glass-btn .g-label { font-size: 11px; color: var(--text2); }
+
+    /* STATS */
+    .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+    .stat-card { background: var(--bg2); border-radius: var(--radius); padding: 12px 10px; }
+    .stat-card .s-label { font-size: 11px; color: var(--text3); margin-bottom: 4px; }
+    .stat-card .s-val { font-size: 20px; font-weight: 600; }
+    .stat-card .s-unit { font-size: 11px; color: var(--text2); }
+
+    /* HISTORIQUE */
+    .section-title { font-size: 13px; color: var(--text3); margin-bottom: 10px; letter-spacing: 0.3px; }
+    .history-bars { display: flex; align-items: flex-end; gap: 6px; height: 64px; }
+    .hbar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+    .hbar { width: 100%; border-radius: 4px; background: rgba(255,255,255,0.07); transition: height 0.5s; min-height: 4px; }
+    .hbar.done { background: linear-gradient(180deg, #4de8b4, #1ba882); }
+    .hbar.today { background: linear-gradient(180deg, #7eb3ff, #3a7fd5); }
+    .hbar-day { font-size: 10px; color: var(--text3); }
+
+    /* RAPPELS */
+    .reminder-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
+    .reminder-item {
+      background: var(--bg2);
+      border: 0.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .r-time { font-size: 17px; font-weight: 600; }
+    .r-label { font-size: 12px; color: var(--text2); margin-top: 1px; }
+    .toggle { width: 48px; height: 28px; background: rgba(255,255,255,0.12); border-radius: 14px; position: relative; cursor: pointer; transition: background 0.2s; flex-shrink: 0; }
+    .toggle.on { background: var(--accent); }
+    .toggle-dot { width: 22px; height: 22px; background: #fff; border-radius: 50%; position: absolute; top: 3px; left: 3px; transition: transform 0.2s; box-shadow: 0 1px 4px rgba(0,0,0,0.3); }
+    .toggle.on .toggle-dot { transform: translateX(20px); }
+    .add-btn {
+      width: 100%; background: rgba(77,232,180,0.1); border: 0.5px solid rgba(77,232,180,0.25);
+      border-radius: var(--radius); padding: 14px; font-size: 15px; color: var(--accent);
+      cursor: pointer; font-family: inherit;
+    }
+
+    /* PROFIL */
+    .goal-card {
+      background: linear-gradient(135deg, rgba(77,232,180,0.1), rgba(58,127,213,0.1));
+      border: 0.5px solid rgba(77,232,180,0.2);
+      border-radius: 20px; padding: 20px; margin-bottom: 16px;
+    }
+    .goal-big { font-size: 44px; font-weight: 700; line-height: 1; }
+    .goal-unit { font-size: 18px; color: var(--text2); font-weight: 400; }
+    .goal-sub { font-size: 13px; color: var(--text2); margin-top: 4px; }
+    .goal-formula { font-size: 12px; color: rgba(77,232,180,0.7); margin-top: 10px; line-height: 1.5; }
+
+    .profile-section { margin-bottom: 16px; }
+    .profile-block { background: var(--bg2); border-radius: var(--radius); overflow: hidden; }
+    .profile-row { display: flex; align-items: center; padding: 14px 16px; border-bottom: 0.5px solid rgba(255,255,255,0.05); gap: 12px; }
+    .profile-row:last-child { border-bottom: none; }
+    .pr-label { font-size: 14px; color: var(--text2); flex: 1; }
+    .pr-val { font-size: 14px; font-weight: 600; }
+    .pr-unit { font-size: 12px; color: var(--text3); margin-left: 3px; }
+    input[type=range] { accent-color: var(--accent); width: 100px; }
+    select { background: transparent; border: none; color: var(--text); font-size: 14px; font-weight: 600; font-family: inherit; outline: none; }
+
+    /* CONSEILS */
+    .tips-list { display: flex; flex-direction: column; gap: 8px; }
+    .tip-item { background: var(--bg2); border-radius: var(--radius); padding: 14px; display: flex; gap: 12px; }
+    .tip-icon { font-size: 22px; flex-shrink: 0; }
+    .tip-body strong { display: block; font-size: 14px; font-weight: 600; margin-bottom: 3px; }
+    .tip-body p { font-size: 13px; color: var(--text2); line-height: 1.5; }
+
+    /* NAVBAR */
+    .nav-bar {
+      display: flex; justify-content: space-around;
+      background: rgba(10,22,40,0.97);
+      border-top: 0.5px solid var(--border);
+      padding: 10px 0 calc(8px + var(--safe-bottom));
+      flex-shrink: 0;
+    }
+    .nav-item { display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer; padding: 2px 20px; }
+    .nav-item i { font-size: 24px; color: var(--text3); transition: color 0.15s; }
+    .nav-item span { font-size: 10px; color: var(--text3); transition: color 0.15s; }
+    .nav-item.active i, .nav-item.active span { color: var(--accent); }
+
+    /* TOAST */
+    .toast {
+      position: fixed; top: calc(var(--safe-top) + 16px); left: 50%; transform: translateX(-50%);
+      background: var(--accent); color: #0a1628; font-size: 14px; font-weight: 600;
+      padding: 10px 24px; border-radius: 24px; opacity: 0; transition: opacity 0.25s;
+      pointer-events: none; z-index: 999; white-space: nowrap;
+      box-shadow: 0 4px 20px rgba(77,232,180,0.3);
+    }
+    .toast.show { opacity: 1; }
+
+    /* MODAL FÉLICITATION */
+    .congrats-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+      display: none; align-items: center; justify-content: center; z-index: 200;
+    }
+    .congrats-overlay.show { display: flex; }
+    .congrats-box {
+      background: #0f2040; border: 1px solid rgba(77,232,180,0.3);
+      border-radius: 24px; padding: 32px 28px; text-align: center; max-width: 300px; width: 90%;
+    }
+    .congrats-emoji { font-size: 56px; margin-bottom: 12px; }
+    .congrats-title { font-size: 22px; font-weight: 700; color: var(--accent); margin-bottom: 8px; }
+    .congrats-text { font-size: 14px; color: var(--text2); line-height: 1.6; margin-bottom: 20px; }
+    .congrats-btn {
+      background: var(--accent); color: #0a1628; font-size: 15px; font-weight: 700;
+      padding: 12px 32px; border-radius: 14px; cursor: pointer; border: none; font-family: inherit;
+    }
+
+    /* INSTALL BANNER */
+    .install-banner {
+      background: linear-gradient(90deg, rgba(77,232,180,0.12), rgba(58,127,213,0.12));
+      border: 0.5px solid rgba(77,232,180,0.2);
+      border-radius: 14px; padding: 12px 14px; margin: 0 20px 12px;
+      display: none; align-items: center; gap: 10px;
+    }
+    .install-banner.show { display: flex; }
+    .install-banner .ib-text { flex: 1; font-size: 12px; color: var(--text2); line-height: 1.4; }
+    .install-banner .ib-close { font-size: 18px; color: var(--text3); cursor: pointer; padding: 4px; }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- BANNIÈRE INSTALLATION -->
+  <div class="install-banner" id="install-banner">
+    <span style="font-size:22px">📲</span>
+    <div class="ib-text">Installe l'app : <strong style="color:var(--text)">Partager → Sur l'écran d'accueil</strong> dans Safari</div>
+    <span class="ib-close" onclick="dismissBanner()">✕</span>
+  </div>
+
+  <!-- ÉCRAN ACCUEIL -->
+  <div id="screen-home" class="screen active">
+    <p class="page-title">Hydratation 💧</p>
+    <p class="page-sub" id="greeting-text">Objectif : <strong id="goal-disp">2 400</strong> ml aujourd'hui</p>
+
+    <div class="water-circle">
+      <div class="circle-wrap">
+        <svg class="circle-svg" viewBox="0 0 200 200">
+          <defs>
+            <linearGradient id="waterGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#4de8b4"/>
+              <stop offset="100%" stop-color="#3a7fd5"/>
+            </linearGradient>
+          </defs>
+          <circle class="circle-bg" cx="100" cy="100" r="86"/>
+          <circle class="circle-fill" id="prog-circle" cx="100" cy="100" r="86" stroke-dasharray="540" stroke-dashoffset="540"/>
+        </svg>
+        <div class="circle-inner">
+          <div class="circle-ml" id="current-val">0</div>
+          <div class="circle-unit">ml bus</div>
+          <div class="circle-pct" id="pct-val">0%</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="glass-grid">
+      <div class="glass-btn" onclick="addWater(150)"><span class="g-icon">🥤</span><span class="g-label">150 ml</span></div>
+      <div class="glass-btn" onclick="addWater(200)"><span class="g-icon">🫙</span><span class="g-label">200 ml</span></div>
+      <div class="glass-btn" onclick="addWater(250)"><span class="g-icon">🍶</span><span class="g-label">250 ml</span></div>
+      <div class="glass-btn" onclick="addWater(500)"><span class="g-icon">🍼</span><span class="g-label">500 ml</span></div>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="s-label">Restant</div>
+        <div><span class="s-val" id="stat-rem">2400</span><span class="s-unit"> ml</span></div>
+      </div>
+      <div class="stat-card">
+        <div class="s-label">Série 🔥</div>
+        <div><span class="s-val" id="stat-streak">0</span><span class="s-unit"> j</span></div>
+      </div>
+      <div class="stat-card">
+        <div class="s-label">Verres</div>
+        <div><span class="s-val" id="stat-glasses">0</span><span class="s-unit">/8</span></div>
+      </div>
+    </div>
+
+    <div class="section-title">7 DERNIERS JOURS</div>
+    <div class="history-bars" id="history-bars"></div>
+  </div>
+
+  <!-- ÉCRAN RAPPELS -->
+  <div id="screen-reminders" class="screen">
+    <p class="page-title">Rappels 🔔</p>
+    <p class="page-sub">Active tes horaires de rappels</p>
+    <div class="scroll-area">
+      <div class="reminder-list" id="reminder-list"></div>
+      <button class="add-btn" onclick="addReminder()">+ Ajouter un rappel</button>
+      <div style="height:8px"></div>
+    </div>
+  </div>
+
+  <!-- ÉCRAN PROFIL -->
+  <div id="screen-profile" class="screen">
+    <p class="page-title">Profil 👤</p>
+    <p class="page-sub">Ton objectif calculé sur mesure</p>
+    <div class="scroll-area">
+      <div class="goal-card">
+        <div><span class="goal-big" id="prof-goal">2 400</span> <span class="goal-unit">ml/jour</span></div>
+        <div class="goal-sub">Objectif quotidien recommandé</div>
+        <div class="goal-formula" id="prof-formula">Poids × 35 ml + activité + météo</div>
+      </div>
+
+      <div class="profile-section">
+        <div class="section-title">INFORMATIONS PERSONNELLES</div>
+        <div class="profile-block">
+          <div class="profile-row">
+            <span class="pr-label">⚖️ Poids</span>
+            <input type="range" min="40" max="150" value="70" id="sl-weight" oninput="updateProfile()">
+            <span class="pr-val" id="val-weight">70</span><span class="pr-unit">kg</span>
+          </div>
+          <div class="profile-row">
+            <span class="pr-label">🎂 Âge</span>
+            <input type="range" min="15" max="85" value="30" id="sl-age" oninput="updateProfile()">
+            <span class="pr-val" id="val-age">30</span><span class="pr-unit">ans</span>
+          </div>
+          <div class="profile-row">
+            <span class="pr-label">🧬 Sexe</span>
+            <span class="pr-val" id="val-gender" onclick="toggleGender()" style="cursor:pointer; color:var(--accent)">Homme ↺</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="profile-section">
+        <div class="section-title">MODE DE VIE</div>
+        <div class="profile-block">
+          <div class="profile-row">
+            <span class="pr-label">🏃 Activité</span>
+            <select id="sl-activity" onchange="updateProfile()">
+              <option value="0">Sédentaire</option>
+              <option value="300" selected>Modérée</option>
+              <option value="600">Active</option>
+              <option value="1000">Sportif</option>
+            </select>
+          </div>
+          <div class="profile-row">
+            <span class="pr-label">🌡️ Météo</span>
+            <select id="sl-weather" onchange="updateProfile()">
+              <option value="0">Tempérée</option>
+              <option value="200">Chaude</option>
+              <option value="400" selected>Très chaude</option>
+            </select>
+          </div>
+          <div class="profile-row">
+            <span class="pr-label">🤰 Grossesse</span>
+            <div class="toggle" id="preg-toggle" onclick="togglePreg()"><div class="toggle-dot"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="profile-section">
+        <div class="section-title">RÉINITIALISER LA JOURNÉE</div>
+        <div class="profile-block">
+          <div class="profile-row" style="cursor:pointer" onclick="resetDay()">
+            <span class="pr-label" style="color:#ff6b6b">🗑️ Remettre à zéro aujourd'hui</span>
+          </div>
+        </div>
+      </div>
+      <div style="height:8px"></div>
+    </div>
+  </div>
+
+  <!-- ÉCRAN CONSEILS -->
+  <div id="screen-tips" class="screen">
+    <p class="page-title">Conseils 💡</p>
+    <p class="page-sub">Hydratation & science</p>
+    <div class="scroll-area">
+      <div class="tips-list">
+        <div class="tip-item"><span class="tip-icon">🌅</span><div class="tip-body"><strong>Commencer le matin</strong><p>Bois 250–500 ml dès le réveil pour réhydrater ton corps après la nuit et activer ton métabolisme.</p></div></div>
+        <div class="tip-item"><span class="tip-icon">🧠</span><div class="tip-body"><strong>Performance cognitive</strong><p>Une déshydratation de seulement 1–2% réduit significativement la concentration, la mémoire et l'humeur.</p></div></div>
+        <div class="tip-item"><span class="tip-icon">🍽️</span><div class="tip-body"><strong>Avant les repas</strong><p>Boire 30 min avant de manger améliore la digestion et peut aider à réguler naturellement l'appétit.</p></div></div>
+        <div class="tip-item"><span class="tip-icon">🏃</span><div class="tip-body"><strong>Pendant l'exercice</strong><p>Bois 150–250 ml toutes les 20 min. Si l'effort dépasse 1h, ajoute des électrolytes (sodium, potassium).</p></div></div>
+        <div class="tip-item"><span class="tip-icon">🟡</span><div class="tip-body"><strong>Couleur des urines</strong><p>Jaune paille = bonne hydratation. Jaune foncé = bois plus. Quasi incolore = peut-être un peu trop.</p></div></div>
+        <div class="tip-item"><span class="tip-icon">☕</span><div class="tip-body"><strong>Café & thé</strong><p>Ils comptent dans ton apport hydrique, mais la caféine est légèrement diurétique. Compense avec de l'eau.</p></div></div>
+        <div class="tip-item"><span class="tip-icon">🥗</span><div class="tip-body"><strong>Alimentation</strong><p>Environ 20% de tes apports hydriques viennent des aliments : fruits, légumes, soupes, yaourts.</p></div></div>
+        <div class="tip-item"><span class="tip-icon">🌙</span><div class="tip-body"><strong>Avant de dormir</strong><p>Évite les grandes quantités 1–2h avant le coucher pour ne pas perturber ton sommeil.</p></div></div>
+        <div class="tip-item"><span class="tip-icon">🧂</span><div class="tip-body"><strong>Électrolytes</strong><p>En cas de forte chaleur ou sport intense, l'eau seule ne suffit pas. Sel, potassium et magnésium sont essentiels.</p></div></div>
+        <div class="tip-item"><span class="tip-icon">📱</span><div class="tip-body"><strong>Rappels réguliers</strong><p>Le corps ne ressent pas toujours la soif avant d'être déjà légèrement déshydraté. Les rappels font la différence.</p></div></div>
+      </div>
+      <div style="height:8px"></div>
+    </div>
+  </div>
+
+  <!-- NAVIGATION -->
+  <nav class="nav-bar">
+    <div class="nav-item active" id="nav-home" onclick="goScreen('home')">
+      <i class="ti ti-droplet"></i><span>Accueil</span>
+    </div>
+    <div class="nav-item" id="nav-reminders" onclick="goScreen('reminders')">
+      <i class="ti ti-bell"></i><span>Rappels</span>
+    </div>
+    <div class="nav-item" id="nav-profile" onclick="goScreen('profile')">
+      <i class="ti ti-user"></i><span>Profil</span>
+    </div>
+    <div class="nav-item" id="nav-tips" onclick="goScreen('tips')">
+      <i class="ti ti-bulb"></i><span>Conseils</span>
+    </div>
+  </nav>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- MODAL FÉLICITATIONS -->
+<div class="congrats-overlay" id="congrats-overlay">
+  <div class="congrats-box">
+    <div class="congrats-emoji">🎉</div>
+    <div class="congrats-title">Objectif atteint !</div>
+    <div class="congrats-text">Félicitations ! Tu as atteint ton objectif d'hydratation du jour. Continue comme ça pour rester en pleine forme !</div>
+    <button class="congrats-btn" onclick="document.getElementById('congrats-overlay').classList.remove('show')">Super !</button>
+  </div>
+</div>
+
+<script>
+// ─── ÉTAT GLOBAL ───────────────────────────────────────────────
+const STATE_KEY = 'hydrotrack_v1';
+let state = {
+  currentMl: 0,
+  dailyGoal: 2400,
+  lastDate: '',
+  streak: 0,
+  history: [65, 80, 100, 45, 90, 75, 0],
+  gender: 'homme',
+  pregEnabled: false,
+  weight: 70,
+  age: 30,
+  activity: 300,
+  weather: 400,
+  reminders: [
+    {time:'07:30',label:'Réveil',on:true},
+    {time:'09:30',label:'Matinée',on:true},
+    {time:'11:30',label:'Avant-déjeuner',on:true},
+    {time:'13:30',label:'Après-déjeuner',on:false},
+    {time:'15:30',label:'Après-midi',on:true},
+    {time:'17:30',label:'Fin de journée',on:true},
+    {time:'19:30',label:'Soirée',on:false},
+    {time:'21:00',label:'Avant de dormir',on:true},
+  ],
+  bannerDismissed: false,
+};
+let goalReached = false;
+
+function saveState() {
+  try { localStorage.setItem(STATE_KEY, JSON.stringify(state)); } catch(e) {}
+}
+
+function loadState() {
+  try {
+    const saved = localStorage.getItem(STATE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      Object.assign(state, parsed);
+    }
+  } catch(e) {}
+}
+
+// ─── RESET JOURNALIER ──────────────────────────────────────────
+function checkNewDay() {
+  const today = new Date().toDateString();
+  if (state.lastDate && state.lastDate !== today) {
+    const pct = Math.round(state.currentMl / state.dailyGoal * 100);
+    const hist = [...state.history.slice(1), Math.min(pct, 100)];
+    state.history = hist;
+    if (pct >= 100) state.streak = (state.streak || 0) + 1;
+    else if (pct < 50) state.streak = 0;
+    state.currentMl = 0;
+    goalReached = false;
+  }
+  state.lastDate = today;
+  saveState();
+}
+
+// ─── CALCUL OBJECTIF ───────────────────────────────────────────
+function calcGoal() {
+  let g = state.weight * 35 + state.activity + state.weather;
+  if (state.gender === 'femme') g = Math.round(g * 0.9);
+  if (state.pregEnabled) g += 300;
+  return Math.round(g / 50) * 50;
+}
+
+// ─── UI : ACCUEIL ──────────────────────────────────────────────
+function updateHome() {
+  const pct = Math.min(state.currentMl / state.dailyGoal, 1);
+  document.getElementById('prog-circle').style.strokeDashoffset = 540 * (1 - pct);
+  document.getElementById('current-val').textContent = state.currentMl.toLocaleString('fr-FR');
+  document.getElementById('pct-val').textContent = Math.round(pct * 100) + '%';
+  document.getElementById('stat-rem').textContent = Math.max(0, state.dailyGoal - state.currentMl).toLocaleString('fr-FR');
+  document.getElementById('stat-streak').textContent = state.streak || 0;
+  document.getElementById('stat-glasses').textContent = Math.floor(state.currentMl / 250);
+  document.getElementById('goal-disp').textContent = state.dailyGoal.toLocaleString('fr-FR');
+}
+
+function renderHistory() {
+  const container = document.getElementById('history-bars');
+  container.innerHTML = '';
+  const days = ['L','M','M','J','V','S','D'];
+  const today = new Date().getDay();
+  const reordered = [];
+  for (let i = 0; i < 7; i++) reordered.push(days[(today - 6 + i + 7) % 7]);
+
+  state.history.forEach((v, i) => {
+    const isToday = i === 6;
+    const h = Math.max(4, Math.round((v / 100) * 52));
+    const col = document.createElement('div');
+    col.className = 'hbar-col';
+    col.innerHTML = `<div class="hbar ${v >= 100 ? 'done' : isToday ? 'today' : ''}" style="height:${h}px"></div><span class="hbar-day">${reordered[i]}</span>`;
+    container.appendChild(col);
+  });
+}
+
+// ─── AJOUTER DE L'EAU ──────────────────────────────────────────
+function addWater(ml) {
+  const before = state.currentMl;
+  state.currentMl = Math.min(state.currentMl + ml, Math.round(state.dailyGoal * 1.5));
+  updateHome();
+  saveState();
+
+  // Vibration si disponible
+  if (navigator.vibrate) navigator.vibrate(40);
+
+  // Toast
+  const msgs = [`+${ml} ml 💧`, `Bien hydraté ! ✓`, `+${ml} ml ajoutés 🎯`, `Continue ! 💪`];
+  showToast(msgs[Math.floor(Math.random() * msgs.length)]);
+
+  // Félicitations si objectif atteint
+  if (!goalReached && state.currentMl >= state.dailyGoal) {
+    goalReached = true;
+    setTimeout(() => document.getElementById('congrats-overlay').classList.add('show'), 500);
+  }
+}
+
+function resetDay() {
+  if (confirm('Remettre le compteur à zéro ?')) {
+    state.currentMl = 0;
+    goalReached = false;
+    updateHome();
+    saveState();
+    showToast('Remis à zéro ✓');
+  }
+}
+
+// ─── PROFIL ────────────────────────────────────────────────────
+function updateProfile() {
+  state.weight = parseInt(document.getElementById('sl-weight').value);
+  state.age = parseInt(document.getElementById('sl-age').value);
+  state.activity = parseInt(document.getElementById('sl-activity').value);
+  state.weather = parseInt(document.getElementById('sl-weather').value);
+
+  document.getElementById('val-weight').textContent = state.weight;
+  document.getElementById('val-age').textContent = state.age;
+
+  state.dailyGoal = calcGoal();
+  document.getElementById('prof-goal').textContent = state.dailyGoal.toLocaleString('fr-FR');
+  document.getElementById('prof-formula').textContent =
+    `${state.weight}kg × 35ml = ${state.weight * 35}ml + activité ${state.activity}ml + météo ${state.weather}ml${state.pregEnabled ? ' + grossesse 300ml' : ''}`;
+  document.getElementById('goal-disp').textContent = state.dailyGoal.toLocaleString('fr-FR');
+
+  updateHome();
+  saveState();
+}
+
+function toggleGender() {
+  state.gender = state.gender === 'homme' ? 'femme' : 'homme';
+  document.getElementById('val-gender').textContent = (state.gender === 'homme' ? 'Homme' : 'Femme') + ' ↺';
+  updateProfile();
+}
+
+function togglePreg() {
+  state.pregEnabled = !state.pregEnabled;
+  document.getElementById('preg-toggle').classList.toggle('on', state.pregEnabled);
+  updateProfile();
+}
+
+// ─── RAPPELS ───────────────────────────────────────────────────
+function renderReminders() {
+  const list = document.getElementById('reminder-list');
+  list.innerHTML = '';
+  state.reminders.forEach((r, i) => {
+    const item = document.createElement('div');
+    item.className = 'reminder-item';
+    item.innerHTML = `
+      <div>
+        <div class="r-time">${r.time}</div>
+        <div class="r-label">${r.label}</div>
+      </div>
+      <div class="toggle ${r.on ? 'on' : ''}" onclick="toggleReminder(${i})">
+        <div class="toggle-dot"></div>
+      </div>`;
+    list.appendChild(item);
+  });
+}
+
+function toggleReminder(i) {
+  state.reminders[i].on = !state.reminders[i].on;
+  renderReminders();
+  saveState();
+  if (state.reminders[i].on) requestNotifPermission();
+}
+
+function addReminder() {
+  const hour = 6 + state.reminders.length;
+  const h = String(Math.min(hour, 22)).padStart(2, '0');
+  state.reminders.push({ time: `${h}:00`, label: 'Nouveau rappel', on: true });
+  renderReminders();
+  saveState();
+}
+
+// ─── NOTIFICATIONS ─────────────────────────────────────────────
+async function requestNotifPermission() {
+  if (!('Notification' in window)) return;
+  if (Notification.permission === 'default') {
+    const perm = await Notification.requestPermission();
+    if (perm === 'granted') showToast('Rappels activés ! 🔔');
+  }
+}
+
+function scheduleNotifications() {
+  if (!('serviceWorker' in navigator) || Notification.permission !== 'granted') return;
+  // Les notifications réelles nécessitent un Service Worker
+  // Cette fonction est un placeholder pour l'extension future
+}
+
+// ─── NAVIGATION ────────────────────────────────────────────────
+function goScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('screen-' + id).classList.add('active');
+  document.getElementById('nav-' + id).classList.add('active');
+}
+
+// ─── TOAST ─────────────────────────────────────────────────────
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// ─── BANNIÈRE INSTALLATION ─────────────────────────────────────
+function checkInstallBanner() {
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const isStandalone = window.navigator.standalone === true;
+  if (isIOS && !isStandalone && !state.bannerDismissed) {
+    document.getElementById('install-banner').classList.add('show');
+  }
+}
+
+function dismissBanner() {
+  state.bannerDismissed = true;
+  document.getElementById('install-banner').classList.remove('show');
+  saveState();
+}
+
+// ─── INIT ──────────────────────────────────────────────────────
+function init() {
+  loadState();
+  checkNewDay();
+
+  // Restaurer les sliders
+  document.getElementById('sl-weight').value = state.weight;
+  document.getElementById('sl-age').value = state.age;
+  document.getElementById('sl-activity').value = state.activity;
+  document.getElementById('sl-weather').value = state.weather;
+  document.getElementById('val-weight').textContent = state.weight;
+  document.getElementById('val-age').textContent = state.age;
+  document.getElementById('val-gender').textContent = (state.gender === 'homme' ? 'Homme' : 'Femme') + ' ↺';
+  if (state.pregEnabled) document.getElementById('preg-toggle').classList.add('on');
+
+  state.dailyGoal = calcGoal();
+
+  const h = new Date().getHours();
+  const greet = h < 12 ? 'Bonjour' : h < 19 ? 'Bonne après-midi' : 'Bonsoir';
+  document.getElementById('greeting-text').innerHTML = `${greet} · Objectif : <strong id="goal-disp">${state.dailyGoal.toLocaleString('fr-FR')}</strong> ml`;
+
+  updateHome();
+  renderHistory();
+  renderReminders();
+  updateProfile();
+  checkInstallBanner();
+
+  if (state.currentMl >= state.dailyGoal) goalReached = true;
+}
+
+// Service Worker pour PWA
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+init();
+</script>
+</body>
+</html>
